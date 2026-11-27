@@ -9,5 +9,3 @@ Projectbestanden voor de interactieve Oudegracht-webapp.
 - `database/` – SQL-migratie voor de database.
 - `docs/` – debriefing, offerte en projectdocumentatie.
 - `archive/` – oorspronkelijke ZIP met de aangeleverde bestanden.
-
-De projectplanner (`projectplanner_utrechts_archief.html`) staat in de hoofdmap.
