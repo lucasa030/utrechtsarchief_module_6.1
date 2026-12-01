@@ -1,12 +1,13 @@
 <?php
-// Plek toevoegen, bewerken of verwijderen, inclusief archiefbeelden.
+// Plek toevoegen of bewerken – gemaakt voor redacteuren zonder technische kennis.
 require __DIR__ . '/_boot.php';
 $u = require_login();
 $pdo = db();
 $id = (int)($_GET['id'] ?? $_POST['id'] ?? 0);
+const ARCH = 'https://hetutrechtsarchief.nl/beeld/';
 
 $s = ['title' => '', 'title_en' => '', 'description' => '', 'description_en' => '', 'alt_text' => '', 'alt_text_en' => '',
-      'nr' => '', 'is_bridge' => 0, 'start_seconds' => 0, 'sort_order' => 0, 'is_published' => 1, 'qr_url' => ''];
+      'nr' => '', 'is_bridge' => 0, 'start_seconds' => 0, 'sort_order' => 0, 'is_published' => 1, 'qr_url' => null];
 if ($id) {
     $st = $pdo->prepare('SELECT * FROM stories WHERE id = ?');
     $st->execute([$id]);
@@ -19,16 +20,27 @@ function load_images(int $id): array {
     $st->execute([$id]);
     return $st->fetchAll();
 }
+/** Haalt één bestand uit een upload-veld met meerdere bestanden. */
+function file_at(string $field, $key): array {
+    $F = $_FILES[$field] ?? null;
+    if (!$F || !isset($F['error'][$key])) { return ['error' => UPLOAD_ERR_NO_FILE]; }
+    return ['name' => $F['name'][$key], 'tmp_name' => $F['tmp_name'][$key], 'error' => $F['error'][$key], 'size' => $F['size'][$key]];
+}
+function v(array $s, string $k): string { return h((string)($s[$k] ?? '')); }
+
 $imgs = load_images($id);
-$err = '';
+$firstArch = null;
+foreach ($imgs as $im) { if ($im['archive_id']) { $firstArch = ARCH . $im['archive_id']; break; } }
+$qrMode = !$s['qr_url'] ? ($id ? 'none' : 'auto') : ($s['qr_url'] === $firstArch ? 'auto' : 'own');
+$err = ''; $warn = [];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
 
     if (($_POST['action'] ?? '') === 'delete' && $id) {
-        foreach ($imgs as $im) { remove_file($im['file_path']); }
+        foreach ($imgs as $im) { if (!str_starts_with((string)$im['file_path'], UPLOAD_URL . '/archief-')) { remove_file($im['file_path']); } }
         $pdo->prepare('DELETE FROM stories WHERE id = ?')->execute([$id]);
-        flash('Plek "' . $s['title'] . '" is verwijderd.');
+        flash('De plek "' . $s['title'] . '" is verwijderd.');
         header('Location: index.php'); exit;
     }
 
@@ -37,19 +49,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($max && mb_strlen($v) > $max) { $v = mb_substr($v, 0, $max); }
         return $v === '' ? null : $v;
     };
+    $qrMode = in_array($_POST['qr_mode'] ?? '', ['auto', 'own', 'none'], true) ? $_POST['qr_mode'] : 'auto';
     $s = [
         'title' => (string)$str('title', 200), 'title_en' => $str('title_en', 200),
         'description' => $str('description'), 'description_en' => $str('description_en'),
         'alt_text' => $str('alt_text'), 'alt_text_en' => $str('alt_text_en'),
-        'nr' => $str('nr', 10), 'is_bridge' => isset($_POST['is_bridge']) ? 1 : 0,
+        'nr' => $str('nr', 10), 'is_bridge' => ($_POST['kind'] ?? '') === 'bridge' ? 1 : 0,
         'start_seconds' => parse_time((string)($_POST['start'] ?? '0')),
-        'sort_order' => (int)($_POST['sort_order'] ?? 0),
+        'sort_order' => (int)($_POST['sort_order'] ?? $s['sort_order']),
         'is_published' => isset($_POST['is_published']) ? 1 : 0,
-        'qr_url' => $str('qr_url', 500),
+        'qr_url' => $qrMode === 'own' ? $str('qr_url', 500) : null,
     ];
 
-    if ($s['title'] === '') { $err = 'Vul een titel in.'; }
-    elseif ($s['qr_url'] !== null && !preg_match('~^https?://~i', $s['qr_url'])) { $err = 'De QR-link moet beginnen met http:// of https://.'; }
+    if ($s['title'] === '') { $err = 'Geef de plek een naam (bovenaan het formulier).'; }
+    elseif ($qrMode === 'own' && (!$s['qr_url'] || !preg_match('~^https?://~i', $s['qr_url']))) { $err = 'Vul bij de QR-code een volledige link in, die begint met https://'; }
 
     if (!$err) {
         try {
@@ -64,42 +77,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $id = (int)$pdo->lastInsertId();
             }
 
-            // Bestaande beelden bijwerken, vervangen of verwijderen
+            // Bestaande foto's: onderschrift, volgorde, verwijderen
             $del = array_map('intval', (array)($_POST['img_del'] ?? []));
             foreach ($imgs as $im) {
                 $iid = (int)$im['id'];
                 if (in_array($iid, $del, true)) {
-                    remove_file($im['file_path']);
+                    if (!str_starts_with((string)$im['file_path'], UPLOAD_URL . '/archief-')) { remove_file($im['file_path']); }
                     $pdo->prepare('DELETE FROM story_images WHERE id = ? AND story_id = ?')->execute([$iid, $id]);
                     continue;
                 }
-                $path = $im['file_path'];
-                $f = $_FILES['img_file']['name'][$iid] ?? null;
-                if ($f !== null) {
-                    $new = save_upload(file_at('img_file', $iid), (int)$u['id']);
-                    if ($new) { remove_file($path); $path = $new; }
-                }
-                $pdo->prepare('UPDATE story_images SET caption = ?, archive_id = ?, sort_order = ?, file_path = ? WHERE id = ? AND story_id = ?')
-                    ->execute([
-                        mb_substr(trim((string)($_POST['img_cap'][$iid] ?? '')), 0, 255) ?: null,
-                        archive_id((string)($_POST['img_arch'][$iid] ?? '')),
-                        (int)($_POST['img_sort'][$iid] ?? 0), $path, $iid, $id,
-                    ]);
+                $pdo->prepare('UPDATE story_images SET caption = ?, sort_order = ? WHERE id = ? AND story_id = ?')
+                    ->execute([mb_substr(trim((string)($_POST['img_cap'][$iid] ?? '')), 0, 255) ?: null, (int)($_POST['img_sort'][$iid] ?? 0), $iid, $id]);
+            }
+            $next = (int)$pdo->query('SELECT COALESCE(MAX(sort_order), 0) + 1 FROM story_images WHERE story_id = ' . $id)->fetchColumn();
+            $add = $pdo->prepare('INSERT INTO story_images (story_id, file_path, caption, archive_id, sort_order) VALUES (?,?,?,?,?)');
+
+            // Nieuwe foto's via een link naar Het Utrechts Archief (één per regel)
+            foreach (preg_split('~[\s,]+~', (string)($_POST['arch_links'] ?? ''), -1, PREG_SPLIT_NO_EMPTY) as $link) {
+                $aid = archive_id($link);
+                if (!$aid || strlen($aid) < 20) { $warn[] = '"' . mb_substr($link, 0, 60) . '" is geen geldige link naar Het Utrechts Archief.'; continue; }
+                $got = fetch_archive($aid);
+                if (!$got) { $warn[] = 'De foto bij "' . mb_substr($link, 0, 60) . '" kon niet worden opgehaald. De link is wel bewaard.'; }
+                $add->execute([$id, $got['path'] ?? null, ($got['caption'] ?? '') ?: null, $aid, $next++]);
+            }
+            // Nieuwe foto's van de eigen computer
+            foreach (array_keys((array)($_FILES['photos']['name'] ?? [])) as $k) {
+                $path = save_upload(file_at('photos', $k), (int)$u['id']);
+                if ($path) { $add->execute([$id, $path, null, null, $next++]); }
             }
 
-            // Nieuwe beelden
-            $next = $imgs ? max(array_column($imgs, 'sort_order')) + 1 : 1;
-            foreach ((array)($_POST['new_arch'] ?? []) as $k => $arch) {
-                $path = save_upload(file_at('new_file', $k), (int)$u['id']);
-                $arch = archive_id((string)$arch);
-                $cap = mb_substr(trim((string)($_POST['new_cap'][$k] ?? '')), 0, 255) ?: null;
-                if (!$path && !$arch) { continue; }
-                $pdo->prepare('INSERT INTO story_images (story_id, file_path, caption, archive_id, sort_order) VALUES (?,?,?,?,?)')
-                    ->execute([$id, $path, $cap, $arch, $next++]);
+            // QR-code: automatisch naar de eerste archieffoto
+            if ($qrMode === 'auto') {
+                $a = $pdo->query('SELECT archive_id FROM story_images WHERE story_id = ' . $id . ' AND archive_id IS NOT NULL ORDER BY sort_order, id LIMIT 1')->fetchColumn();
+                $pdo->prepare('UPDATE stories SET qr_url = ? WHERE id = ?')->execute([$a ? ARCH . $a : null, $id]);
             }
 
             $pdo->commit();
-            flash('Plek "' . $s['title'] . '" is opgeslagen.');
+            flash('Opgeslagen! De wijzigingen staan meteen op de website.' . ($warn ? ' Let op: ' . implode(' ', $warn) : ''));
             header('Location: story.php?id=' . $id); exit;
         } catch (RuntimeException $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
@@ -109,100 +123,168 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-/** Haalt één bestand uit een multi-upload veld (name="veld[sleutel]"). */
-function file_at(string $field, $key): array {
-    $F = $_FILES[$field] ?? null;
-    if (!$F || !isset($F['error'][$key])) { return ['error' => UPLOAD_ERR_NO_FILE]; }
-    return ['name' => $F['name'][$key], 'tmp_name' => $F['tmp_name'][$key], 'error' => $F['error'][$key], 'size' => $F['size'][$key]];
-}
-/** Accepteert een archief-ID of een volledige link naar hetutrechtsarchief.nl/beeld/... */
-function archive_id(string $v): ?string {
-    $v = trim($v);
-    if (preg_match('~/beeld/([A-Za-z0-9]+)~', $v, $m)) { $v = $m[1]; }
-    $v = preg_replace('~[^A-Za-z0-9]~', '', $v);
-    return $v === '' ? null : substr($v, 0, 64);
-}
-function v(array $s, string $k): string { return h((string)($s[$k] ?? '')); }
-
-page_head($id ? 'Plek bewerken: ' . $s['title'] : 'Nieuwe plek');
+page_head($id ? $s['title'] : 'Nieuwe plek');
 if ($err) { echo '<p class="err" role="alert">' . h($err) . '</p>'; }
 ?>
 <p><a href="index.php">← Terug naar alle plekken</a></p>
 
-<form method="post" enctype="multipart/form-data" class="card">
+<form method="post" enctype="multipart/form-data" id="storyform">
   <?= csrf_field() ?>
   <?php if ($id): ?><input type="hidden" name="id" value="<?= $id ?>"><?php endif; ?>
+  <input type="hidden" name="sort_order" value="<?= (int)$s['sort_order'] ?>">
 
-  <fieldset><legend>Plaats in de film</legend>
-    <div class="grid2">
-      <div><label for="nr">Nummer <span class="hint">Bijv. 2 of 2a. Bruggen krijgen een heel nummer.</span></label><input id="nr" name="nr" maxlength="10" value="<?= v($s, 'nr') ?>"></div>
-      <div><label for="start">Start in de film <span class="hint">Minuten:seconden, bijv. 1:38</span></label><input id="start" name="start" inputmode="numeric" pattern="\d+(:\d{1,2})?" value="<?= h(fmt_time((int)$s['start_seconds'])) ?>" required></div>
+  <section class="step card">
+    <h2><span class="num">1</span> Naam en verhaal</h2>
+    <label for="title">Naam van de plek</label>
+    <input id="title" name="title" maxlength="200" required value="<?= v($s, 'title') ?>" placeholder="Bijvoorbeeld: Maartensbrug">
+    <label for="description">Het verhaal <span class="hint">Wat wil je de bezoeker over deze plek vertellen? Houd het kort: 2 tot 5 zinnen.</span></label>
+    <textarea id="description" name="description" data-count="600"><?= v($s, 'description') ?></textarea>
+    <label for="alt_text">Wat is er te zien in de film? <span class="hint">Beschrijf in één of twee zinnen wat er in beeld is. Dit wordt voorgelezen aan bezoekers die slecht zien.</span></label>
+    <textarea id="alt_text" name="alt_text" class="short"><?= v($s, 'alt_text') ?></textarea>
+  </section>
+
+  <section class="step card">
+    <h2><span class="num">2</span> Engelse vertaling <span class="opt">mag je ook later invullen</span></h2>
+    <label for="title_en">Naam in het Engels</label>
+    <input id="title_en" name="title_en" maxlength="200" value="<?= v($s, 'title_en') ?>">
+    <label for="description_en">Het verhaal in het Engels</label>
+    <textarea id="description_en" name="description_en"><?= v($s, 'description_en') ?></textarea>
+    <label for="alt_text_en">Wat is er te zien in de film? (Engels)</label>
+    <textarea id="alt_text_en" name="alt_text_en" class="short"><?= v($s, 'alt_text_en') ?></textarea>
+  </section>
+
+  <section class="step card">
+    <h2><span class="num">3</span> Waar in de film?</h2>
+    <p class="hint">Speel de film af of sleep de balk naar het moment waarop deze plek in beeld komt. Klik dan op <strong>Gebruik dit moment</strong>.</p>
+    <div class="picker">
+      <video id="film" src="../assets/oudegracht.mp4" preload="metadata" controls muted playsinline poster="../assets/poster.jpg"></video>
+      <div>
+        <button type="button" class="pri" id="usetime">⏱ Gebruik dit moment</button>
+        <label for="start">De plek verschijnt na <span class="hint">minuten:seconden</span></label>
+        <input id="start" name="start" inputmode="numeric" pattern="\d+(:\d{1,2})?" value="<?= h(fmt_time((int)$s['start_seconds'])) ?>" required style="max-width:120px;font-size:22px;font-weight:700">
+        <p><button type="button" id="jump">▶ Bekijk dit moment</button></p>
+      </div>
     </div>
-    <label class="check"><input type="checkbox" name="is_bridge" value="1" <?= $s['is_bridge'] ? 'checked' : '' ?>> Dit is een brug (groot op de kaart, met geluid)</label>
-    <label class="check"><input type="checkbox" name="is_published" value="1" <?= $s['is_published'] ? 'checked' : '' ?>> Zichtbaar op de website</label>
-    <label for="sort_order">Volgorde <span class="hint">Alleen nodig als twee plekken op hetzelfde moment starten.</span></label><input id="sort_order" name="sort_order" type="number" value="<?= (int)$s['sort_order'] ?>" style="max-width:140px">
-  </fieldset>
+  </section>
 
-  <fieldset><legend>Nederlands</legend>
-    <label for="title">Titel</label><input id="title" name="title" maxlength="200" required value="<?= v($s, 'title') ?>">
-    <label for="description">Verhaal</label><textarea id="description" name="description"><?= v($s, 'description') ?></textarea>
-    <label for="alt_text">Wat zie je? <span class="hint">Beschrijving van het filmbeeld voor bezoekers die slecht zien.</span></label><textarea id="alt_text" name="alt_text" style="min-height:70px"><?= v($s, 'alt_text') ?></textarea>
-  </fieldset>
-
-  <fieldset><legend>Engels</legend>
-    <label for="title_en">Title</label><input id="title_en" name="title_en" maxlength="200" value="<?= v($s, 'title_en') ?>">
-    <label for="description_en">Story</label><textarea id="description_en" name="description_en"><?= v($s, 'description_en') ?></textarea>
-    <label for="alt_text_en">What you see</label><textarea id="alt_text_en" name="alt_text_en" style="min-height:70px"><?= v($s, 'alt_text_en') ?></textarea>
-  </fieldset>
-
-  <fieldset><legend>QR-code</legend>
-    <label for="qr_url">Link achter de QR-code <span class="hint">Leeg laten = geen QR-code.</span></label><input id="qr_url" name="qr_url" type="url" maxlength="500" placeholder="https://hetutrechtsarchief.nl/beeld/..." value="<?= v($s, 'qr_url') ?>">
-  </fieldset>
-
-  <fieldset><legend>Archiefbeelden</legend>
-    <p class="hint">Upload een afbeelding (jpg, png of webp, max 5 MB) en/of vul het archief-ID in. Een volledige link naar hetutrechtsarchief.nl/beeld/… mag ook.</p>
+  <section class="step card">
+    <h2><span class="num">4</span> Foto’s</h2>
+    <p class="hint">Deze foto’s ziet de bezoeker naast het verhaal. De eerste foto verschijnt ook even over de film heen.</p>
     <?php if ($imgs): ?>
-    <ul class="imgs">
+    <ul class="imgs" id="imglist">
       <?php foreach ($imgs as $n => $im): $iid = (int)$im['id']; ?>
       <li>
-        <div class="thumb" <?= $im['file_path'] ? 'style="background-image:url(\'../' . h($im['file_path']) . '\')"' : '' ?>><?= $im['file_path'] ? '' : 'Geen bestand' ?></div>
+        <div class="thumb big"<?= $im['file_path'] ? ' style="background-image:url(\'../' . h($im['file_path']) . '\')"' : '' ?>><?= $im['file_path'] ? '' : 'Geen foto beschikbaar' ?></div>
         <div>
-          <div class="grid2">
-            <div><label for="cap<?= $iid ?>">Onderschrift</label><input id="cap<?= $iid ?>" name="img_cap[<?= $iid ?>]" maxlength="255" value="<?= h($im['caption']) ?>"></div>
-            <div><label for="arch<?= $iid ?>">Archief-ID</label><input id="arch<?= $iid ?>" name="img_arch[<?= $iid ?>]" value="<?= h($im['archive_id']) ?>"></div>
-            <div><label for="file<?= $iid ?>">Bestand vervangen</label><input id="file<?= $iid ?>" name="img_file[<?= $iid ?>]" type="file" accept="image/jpeg,image/png,image/webp"></div>
-            <div><label for="sort<?= $iid ?>">Volgorde</label><input id="sort<?= $iid ?>" name="img_sort[<?= $iid ?>]" type="number" value="<?= (int)$im['sort_order'] ?>"></div>
+          <label for="cap<?= $iid ?>">Onderschrift <span class="hint">Korte uitleg bij de foto</span></label>
+          <input id="cap<?= $iid ?>" name="img_cap[<?= $iid ?>]" maxlength="255" value="<?= h($im['caption']) ?>">
+          <input type="hidden" name="img_sort[<?= $iid ?>]" value="<?= (int)$im['sort_order'] ?>" class="sortval">
+          <div class="row">
+            <button type="button" class="up" aria-label="Foto <?= $n + 1 ?> naar voren">↑ Eerder</button>
+            <button type="button" class="down" aria-label="Foto <?= $n + 1 ?> naar achteren">↓ Later</button>
+            <label class="check del"><input type="checkbox" name="img_del[]" value="<?= $iid ?>"> Verwijder deze foto</label>
+            <?php if ($im['archive_id']): ?><a href="<?= h(ARCH . $im['archive_id']) ?>" target="_blank" rel="noopener">Bekijk in het archief ↗</a><?php endif; ?>
           </div>
-          <label class="check"><input type="checkbox" name="img_del[]" value="<?= $iid ?>"> Archiefbeeld <?= $n + 1 ?> verwijderen</label>
         </div>
       </li>
       <?php endforeach; ?>
     </ul>
+    <?php else: ?>
+      <p class="empty">Deze plek heeft nog geen foto’s.</p>
     <?php endif; ?>
-    <h2 style="font-size:18px">Nieuw archiefbeeld toevoegen</h2>
-    <?php for ($k = 0; $k < 2; $k++): ?>
-    <div class="grid2" style="margin-bottom:10px">
-      <div><label for="nf<?= $k ?>">Bestand <?= $k + 1 ?></label><input id="nf<?= $k ?>" name="new_file[<?= $k ?>]" type="file" accept="image/jpeg,image/png,image/webp"></div>
-      <div><label for="na<?= $k ?>">Archief-ID <?= $k + 1 ?></label><input id="na<?= $k ?>" name="new_arch[<?= $k ?>]"></div>
-      <div style="grid-column:1/-1"><label for="nc<?= $k ?>">Onderschrift <?= $k + 1 ?></label><input id="nc<?= $k ?>" name="new_cap[<?= $k ?>]" maxlength="255"></div>
-    </div>
-    <?php endfor; ?>
-  </fieldset>
 
-  <div class="actions">
-    <button class="pri">Opslaan</button>
+    <div class="add">
+      <h3>Foto toevoegen</h3>
+      <div class="grid2">
+        <div class="choice">
+          <label for="arch_links">Uit de collectie van Het Utrechts Archief</label>
+          <p class="hint">Zoek de foto op <a href="https://hetutrechtsarchief.nl/collectie/beeldmateriaal" target="_blank" rel="noopener">hetutrechtsarchief.nl</a>, kopieer de link uit de adresbalk en plak hem hier. Meerdere foto’s? Zet elke link op een nieuwe regel. De foto en het onderschrift worden automatisch opgehaald.</p>
+          <textarea id="arch_links" name="arch_links" class="short" placeholder="https://hetutrechtsarchief.nl/beeld/..."></textarea>
+        </div>
+        <div class="choice">
+          <label for="photos">Van je eigen computer</label>
+          <p class="hint">Kies één of meer foto’s (jpg, png of webp, maximaal 5 MB per foto).</p>
+          <input id="photos" name="photos[]" type="file" accept="image/jpeg,image/png,image/webp" multiple>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="step card">
+    <h2><span class="num">5</span> Laatste details</h2>
+    <fieldset class="plain"><legend>Wat voor plek is dit?</legend>
+      <label class="check"><input type="radio" name="kind" value="bridge" <?= $s['is_bridge'] ? 'checked' : '' ?>> Een brug <span class="hint" style="display:inline">– wordt groot op de kaart getoond</span></label>
+      <label class="check"><input type="radio" name="kind" value="place" <?= $s['is_bridge'] ? '' : 'checked' ?>> Een plek tussen twee bruggen</label>
+    </fieldset>
+    <label for="nr">Nummer op de kaart <span class="hint">Bruggen: 1, 2, 3 … Plekken daartussen: 1a, 1b, 2a …</span></label>
+    <input id="nr" name="nr" maxlength="10" value="<?= v($s, 'nr') ?>" style="max-width:120px">
+
+    <fieldset class="plain"><legend>QR-code bij deze plek</legend>
+      <label class="check"><input type="radio" name="qr_mode" value="auto" <?= $qrMode === 'auto' ? 'checked' : '' ?>> Automatisch: naar de eerste foto in het archief</label>
+      <label class="check"><input type="radio" name="qr_mode" value="own" <?= $qrMode === 'own' ? 'checked' : '' ?>> Naar een eigen link</label>
+      <input id="qr_url" name="qr_url" type="url" maxlength="500" aria-label="Eigen link voor de QR-code" placeholder="https://..." value="<?= $qrMode === 'own' ? v($s, 'qr_url') : '' ?>">
+      <label class="check"><input type="radio" name="qr_mode" value="none" <?= $qrMode === 'none' ? 'checked' : '' ?>> Geen QR-code</label>
+    </fieldset>
+
+    <label class="check pub"><input type="checkbox" name="is_published" value="1" <?= $s['is_published'] ? 'checked' : '' ?>> <strong>Laat deze plek zien op de website</strong></label>
+  </section>
+
+  <div class="savebar">
+    <button class="pri big">Opslaan</button>
     <a class="btn" href="index.php">Annuleren</a>
-    <?php if ($id): ?><a class="btn" href="../index.php" target="_blank" rel="noopener">Bekijk op de website</a><?php endif; ?>
+    <span class="hint" id="dirty" hidden>Je hebt wijzigingen die nog niet zijn opgeslagen.</span>
   </div>
 </form>
 
 <?php if ($id): ?>
-<form method="post" class="card" onsubmit="return confirm('Weet je zeker dat je deze plek en de bijbehorende beelden wilt verwijderen? Dit kan niet ongedaan worden.')">
-  <?= csrf_field() ?>
-  <input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="action" value="delete">
-  <h2 style="margin-top:0">Plek verwijderen</h2>
-  <p>De plek en alle archiefbeelden worden definitief verwijderd.</p>
-  <button class="danger">Verwijder "<?= v($s, 'title') ?>"</button>
-</form>
+<details class="card danger-zone">
+  <summary>Plek verwijderen</summary>
+  <form method="post" onsubmit="return confirm('Weet je zeker dat je “<?= h(addslashes($s['title'])) ?>” wilt verwijderen? Dit kan niet ongedaan worden gemaakt.')">
+    <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="action" value="delete">
+    <p>De plek en de foto’s verdwijnen definitief van de website. Wil je de plek alleen tijdelijk weghalen? Zet dan het vinkje bij <em>Laat deze plek zien</em> uit.</p>
+    <button class="danger">Ja, verwijder “<?= v($s, 'title') ?>”</button>
+  </form>
+</details>
 <?php endif; ?>
+
+<script>
+(function () {
+  var f = document.getElementById('film'), start = document.getElementById('start');
+  function sec(v) { var p = String(v).split(':'); return p.length > 1 ? (+p[0] || 0) * 60 + (+p[1] || 0) : (+v || 0); }
+  function fmt(s) { s = Math.floor(s); return Math.floor(s / 60) + ':' + ('0' + s % 60).slice(-2); }
+  function seekStart() { f.currentTime = sec(start.value); }
+  if (f.readyState >= 1) seekStart(); else f.addEventListener('loadedmetadata', seekStart, { once: true });
+  document.getElementById('usetime').onclick = function () { start.value = fmt(f.currentTime); f.pause(); mark(); };
+  document.getElementById('jump').onclick = function () { f.currentTime = sec(start.value); f.play(); };
+
+  var list = document.getElementById('imglist');
+  function renumber() { if (!list) return; list.querySelectorAll('li').forEach(function (li, i) { li.querySelector('.sortval').value = i + 1; }); }
+  if (list) list.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var li = b.closest('li');
+    if (b.classList.contains('up') && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
+    else if (b.classList.contains('down') && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
+    else return;
+    renumber(); b.focus(); mark();
+  });
+  if (list) list.addEventListener('change', function (e) { if (e.target.name === 'img_del[]') e.target.closest('li').classList.toggle('removing', e.target.checked); });
+
+  var qr = document.getElementById('qr_url');
+  function qrState() { qr.hidden = !document.querySelector('input[name=qr_mode][value=own]').checked; }
+  document.querySelectorAll('input[name=qr_mode]').forEach(function (r) { r.addEventListener('change', qrState); }); qrState();
+
+  document.querySelectorAll('textarea[data-count]').forEach(function (t) {
+    var c = document.createElement('span'); c.className = 'hint count'; t.after(c);
+    function u() { var n = t.value.length, m = +t.dataset.count; c.textContent = n + ' tekens' + (n > m ? ' – dit is vrij lang voor een scherm in de tentoonstelling' : ''); }
+    t.addEventListener('input', u); u();
+  });
+
+  var form = document.getElementById('storyform'), dirty = false;
+  function mark() { dirty = true; document.getElementById('dirty').hidden = false; }
+  form.addEventListener('input', function (e) { if (e.target.name) mark(); });
+  form.addEventListener('change', function (e) { if (e.target.name) mark(); });
+  form.addEventListener('submit', function () { dirty = false; });
+  window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
 <?php page_foot();

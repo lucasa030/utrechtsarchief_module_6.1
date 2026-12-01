@@ -63,13 +63,49 @@ function remove_file(?string $p): void {
     if (is_file($full)) { @unlink($full); }
     db()->prepare('DELETE FROM media WHERE file_path = ?')->execute([$p]);
 }
+/** Haalt uit een link of tekst het archiefnummer (32 tekens) van Het Utrechts Archief. */
+function archive_id(string $v): ?string {
+    $v = trim($v);
+    if (preg_match('~/beeld/([A-Za-z0-9]+)~', $v, $m)) { $v = $m[1]; }
+    elseif (preg_match('~/detail/([0-9a-f-]{36})~i', $v, $m)) { $v = $m[1]; }
+    $v = strtoupper(preg_replace('~[^A-Za-z0-9]~', '', $v));
+    return $v === '' ? null : substr($v, 0, 64);
+}
+/**
+ * Haalt de foto en beschrijving van een archiefstuk op van hetutrechtsarchief.nl en slaat de foto op.
+ * Geeft ['path' => ..., 'caption' => ...] terug, of null als het niet lukt.
+ */
+function fetch_archive(string $id): ?array {
+    $path = UPLOAD_URL . '/archief-' . $id . '.jpg';
+    $full = UPLOAD_DIR . '/archief-' . $id . '.jpg';
+    $ctx = stream_context_create(['http' => ['timeout' => 12, 'user_agent' => 'Mozilla/5.0 (Oudegracht CMS)', 'follow_location' => 1]]);
+    $html = @file_get_contents('https://hetutrechtsarchief.nl/beeld/' . rawurlencode($id), false, $ctx);
+    if (!$html || !preg_match('~property="og:image"\s+content="(https://images\.memorix\.nl/[^"]+)"~', $html, $m)) { return null; }
+    $cap = '';
+    if (preg_match('~property="og:description"\s+content="([^"]*)"~', $html, $d)) {
+        $cap = html_entity_decode($d[1], ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $cap = preg_replace('~\s+te Utrecht~', '', preg_split('~\.,\s~', preg_replace('~^\d+,\s*~', '', $cap))[0]);
+        if (mb_strlen($cap) > 160) { $cap = rtrim(mb_substr($cap, 0, 157), ' ,;') . '…'; }
+    }
+    if (!is_file($full)) {
+        $img = @file_get_contents(html_entity_decode($m[1]), false, $ctx);
+        if (!$img || (new finfo(FILEINFO_MIME_TYPE))->buffer($img) !== 'image/jpeg') { return null; }
+        if (!is_dir(UPLOAD_DIR)) { mkdir(UPLOAD_DIR, 0755, true); }
+        file_put_contents($full, $img);
+        db()->prepare('INSERT INTO media (filename, file_path, mime_type, uploaded_by) VALUES (?,?,?,?)')
+            ->execute(['archief-' . $id . '.jpg', $path, 'image/jpeg', user()['id'] ?? null]);
+    }
+    return ['path' => $path, 'caption' => $cap];
+}
 function page_head(string $title): void {
     $u = user();
-    echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' – CMS</title><link rel="stylesheet" href="admin.css"></head><body>';
+    $here = basename($_SERVER['SCRIPT_NAME']);
+    echo '<!doctype html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . h($title) . ' – CMS</title><link rel="stylesheet" href="admin.css?v=' . @filemtime(__DIR__ . '/admin.css') . '"></head><body>';
     echo '<a class="skip" href="#main">Naar de inhoud</a><header><div class="logo" role="img" aria-label="Het Utrechts Archief"><div>HET <span>//////////</span></div><div>UTRECHTS</div><div>ARCHIEF <span>//</span></div></div>';
     if ($u) {
-        echo '<nav aria-label="Hoofdmenu"><a href="index.php">Plekken</a><a href="settings.php">Instellingen</a>';
-        if ($u['role'] === 'admin') { echo '<a href="users.php">Gebruikers</a>'; }
+        $cur = fn(array $p) => in_array($here, $p, true) ? ' aria-current="page"' : '';
+        echo '<nav aria-label="Hoofdmenu"><a href="index.php"' . $cur(['index.php', 'story.php']) . '>Plekken</a><a href="settings.php"' . $cur(['settings.php']) . '>Instellingen</a>';
+        if ($u['role'] === 'admin') { echo '<a href="users.php"' . $cur(['users.php']) . '>Gebruikers</a>'; }
         echo '<a href="../index.php" target="_blank" rel="noopener">Bekijk website</a><form method="post" action="logout.php">' . csrf_field() . '<button>Uitloggen (' . h($u['name']) . ')</button></form></nav>';
     }
     echo '</header><main id="main"><h1>' . h($title) . '</h1>';
