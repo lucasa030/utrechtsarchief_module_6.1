@@ -1,0 +1,215 @@
+/* Stijl voor het CMS van Ontmoet de Oudegracht – zelfde kleuren als de website */
+:root {
+    --navy: #010044;
+    --red: #EE2D27;
+    --gold: #B2910A;
+    --paper: #f7f5ef;
+    --line: #d6d0c2;
+    --ink: #1a1a1a;
+    --mute: #5b5b6b;
+}
+
+* { box-sizing: border-box }
+
+body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.5 "Berthold Akzidenz Grotesk", "Akzidenz-Grotesk", Arial, Helvetica, sans-serif;
+}
+
+a { color: var(--navy) }
+
+.skip {
+    position: absolute;
+    left: -9999px;
+    top: 8px;
+    background: #fff;
+    color: var(--navy);
+    padding: 8px 14px;
+    z-index: 10;
+}
+.skip:focus { left: 8px }
+
+.sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+header {
+    background: var(--navy);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 14px 28px;
+}
+
+.logo {
+    font-weight: 700;
+    font-style: italic;
+    font-size: 10px;
+    line-height: 1.1;
+    letter-spacing: .16em;
+    white-space: nowrap;
+}
+.logo span { font-weight: 400; letter-spacing: .06em }
+
+nav {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+nav a,
+nav button {
+    color: #fff;
+    text-decoration: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font: inherit;
+    font-size: 15px;
+}
+nav a:hover,
+nav a:focus-visible { background: rgba(255, 255, 255, .14) }
+nav a[aria-current="page"] { background: #fff; color: var(--navy); font-weight: 700 }
+nav form { margin: 0 }
+nav button {
+    background: transparent;
+    border: 2px solid rgba(255, 255, 255, .6);
+    cursor: pointer;
+}
+nav button:hover { border-color: #fff }
+
+main {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 28px 28px 64px;
+}
+
+h1 { color: var(--navy); margin: 0 0 20px; font-size: 30px }
+h2 { color: var(--navy); font-size: 21px; margin: 32px 0 10px }
+
+.ok, .err {
+    padding: 12px 16px;
+    border-radius: 8px;
+    border-left: 6px solid;
+    background: #fff;
+}
+.ok { border-color: #2e7d32 }
+.err { border-color: var(--red) }
+
+.card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px 24px;
+    max-width: 760px;
+}
+form.card + form.card, .card + .card { margin-top: 20px }
+
+fieldset {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 14px 18px 18px;
+    margin: 18px 0 0;
+}
+legend { font-weight: 700; color: var(--navy); padding: 0 6px }
+
+label {
+    display: block;
+    font-weight: 700;
+    margin: 14px 0 4px;
+}
+label.check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 400;
+}
+.hint { display: block; font-weight: 400; color: var(--mute); font-size: 14px }
+
+input, textarea, select {
+    font: inherit;
+    width: 100%;
+    padding: 9px 12px;
+    border: 2px solid #b9b4a6;
+    border-radius: 8px;
+    background: #fff;
+    color: var(--ink);
+}
+input[type="checkbox"] { width: 22px; height: 22px; margin: 0 }
+input[type="file"] { padding: 6px; border-style: dashed }
+textarea { min-height: 110px; resize: vertical }
+input:focus, textarea:focus, select:focus, button:focus-visible, a:focus-visible {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+}
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px }
+@media (max-width: 700px) { .grid2 { grid-template-columns: 1fr } }
+
+button, .btn {
+    display: inline-block;
+    font: inherit;
+    font-weight: 700;
+    padding: 9px 18px;
+    border-radius: 8px;
+    border: 2px solid var(--navy);
+    background: #fff;
+    color: var(--navy);
+    text-decoration: none;
+    cursor: pointer;
+}
+button:hover, .btn:hover { background: #eceaf6 }
+.pri { background: var(--navy); color: #fff }
+.pri:hover { background: #1b1a66 }
+.danger { border-color: var(--red); color: var(--red) }
+.danger:hover { background: #fdeceb }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 22px }
+
+.wrap { overflow-x: auto }
+table {
+    width: 100%;
+    border-collapse: collapse;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+}
+caption { text-align: left; color: var(--mute); padding: 0 0 8px }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid #ece8dd; vertical-align: middle }
+th { background: #efece3; color: var(--navy) }
+tr:last-child td { border-bottom: 0 }
+td form { display: inline }
+
+.imgs { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px }
+.imgs li {
+    display: grid;
+    grid-template-columns: 96px 1fr;
+    gap: 14px;
+    align-items: start;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+}
+.thumb {
+    width: 96px;
+    height: 72px;
+    border-radius: 6px;
+    background: #e6dfcf center/cover no-repeat;
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    color: var(--mute);
+    text-align: center;
+}
+.imgs label { margin-top: 0 }
+.imgs .grid2 label { margin-top: 6px }
