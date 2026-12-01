@@ -9,14 +9,14 @@ header('X-Content-Type-Options: nosniff');
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ontmoet de Oudegracht – <?= h($title) ?></title>
-<link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="assets/app.css?v=<?= @filemtime(__DIR__ . '/assets/app.css') ?>">
 </head>
 <body>
 
 <a class="skip" id="skip" href="#cT"></a>
 <div id="app" role="main">
  <div id="stage"><div class="top"><div class="logo" role="img" aria-label="Het Utrechts Archief"><div>HET <span>//////////</span></div><div>UTRECHTS</div><div>ARCHIEF <span>//</span></div><div><span>///////////////</span></div><div><span>///////////////</span></div></div>
-   <div class="row"><button class="lt" id="lang"></button><button class="lt" id="big"></button><button class="lt" id="hc"></button><button class="lt" id="snd"></button><button class="lt" id="fs"></button><button class="lt" id="info"></button></div></div><div class="main"><div id="vwrap"><video id="v" playsinline muted loop autoplay preload="auto" poster="assets/poster.jpg" aria-label="Filmopname uit 1929 vanaf een varende boot over de Oudegracht"><source src="assets/oudegracht.mp4" type="video/mp4"></video><div id="pop" hidden><button id="popb" type="button"><img id="popi" alt=""><span id="popc"></span></button><button id="popx" type="button">×</button></div><button class="nav" id="prev"></button><button class="nav" id="next"></button><button class="rd" id="play"></button></div><div id="map"></div></div></div>
+   <div class="row"><button class="lt" id="lang"></button><button class="lt" id="big"></button><button class="lt" id="hc"></button><button class="lt" id="snd"></button><button class="lt" id="fs"></button><button class="lt" id="info"></button></div></div><div class="main"><div id="vwrap"><video id="v" playsinline muted loop autoplay preload="auto" poster="assets/poster.jpg" aria-label="Filmopname uit 1929 vanaf een varende boot over de Oudegracht"><source src="assets/oudegracht.mp4" type="video/mp4"></video><button class="nav" id="prev"></button><button class="nav" id="next"></button><button class="rd" id="play"></button></div><div id="map"></div></div></div>
  <section class="panel">
   <div class="txt"><div id="meta" aria-live="polite"></div>
   <h2 id="cT" tabindex="-1"></h2><p id="cX"></p><p id="alt" class="alt"></p></div><div class="side"><div class="cards" id="cards"></div><a id="qr" class="qr" href="#" target="_blank" rel="noopener" hidden><div id="qrbox"></div><span id="qrt" class="qd"></span><span id="qrm" class="qm"></span></a></div>
@@ -30,6 +30,6 @@ header('X-Content-Type-Options: nosniff');
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>window.OG = <?= json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
-<script src="assets/app.js"></script>
+<script src="assets/app.js?v=<?= @filemtime(__DIR__ . '/assets/app.js') ?>"></script>
 </body>
 </html>
