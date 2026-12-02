@@ -1,7 +1,7 @@
 /* Stijl voor het CMS van Ontmoet de Oudegracht – zelfde kleuren als de website */
 :root {
     --navy: #010044;
-    --red: #EE2D27;
+    --red: #C4201B; /* WCAG 1.4.3: 5,9:1 op wit (was #EE2D27, 4,2:1) */
     --gold: #B2910A;
     --paper: #f7f5ef;
     --line: #d6d0c2;

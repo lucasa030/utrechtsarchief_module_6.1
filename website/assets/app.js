@@ -57,17 +57,17 @@ function show(i,sound){if(i===cur)return;cur=i;var c=S.chapters[i];if(!c)return;
  document.querySelectorAll("#chips button").forEach(function(b){b.onclick=function(){go(+b.dataset.k)}});var cd="";(c.im||[]).forEach(function(m,k){cd+='<button class="card" data-m="'+k+'" aria-label="'+esc(tr("ph")+" "+(k+1)+" – "+(c[lang]||c.nl))+'">'+(m.img?'<img alt="" src="'+esc(m.img)+'">':'')+'<span>'+esc(tr("ph"))+" "+(k+1)+'</span></button>'});$("cards").innerHTML=cd;document.querySelectorAll("#cards button").forEach(function(b){b.onclick=function(){openImg(c,+b.dataset.m)}});setQR(c);if(sound)blip(c.b)}
 function go(i){var n=S.chapters.length;i=(i+n)%n;v.currentTime=S.chapters[i].t;show(i,true);moveBoat()}
 var IC={play:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>',pause:'<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>',l:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',r:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>',on:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12"/></svg>',off:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/></svg>',info:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.6v.01"/></svg>'};
-function labels(){document.documentElement.lang=lang;document.title=tr("title");$("lang").textContent=lang==="nl"?"EN":"NL";$("lang").setAttribute("aria-label",lang==="nl"?"Switch to English":"Overschakelen naar Nederlands");
+function labels(){document.documentElement.lang=lang;document.title=tr("title");$("lang").textContent=lang==="nl"?"EN":"NL";$("lang").setAttribute("aria-label",lang==="nl"?"EN – Switch to English":"NL – Overschakelen naar Nederlands");$("lang").setAttribute("lang",lang==="nl"?"en":"nl");
  $("snd").innerHTML=muted?IC.off:IC.on;$("snd").setAttribute("aria-label",muted?tr("sndOn"):tr("snd"));$("snd").setAttribute("aria-pressed",String(muted));
  $("info").innerHTML=IC.info+tr("info");$("prev").innerHTML=IC.l;$("prev").setAttribute("aria-label",tr("prev"));$("next").innerHTML=IC.r;$("next").setAttribute("aria-label",tr("next"));
  $("seek").setAttribute("aria-label",tr("seek"));$("iT").textContent=tr("iT");$("iP").textContent=tr("iP");$("iGo").textContent=tr("go");$("oT").textContent=tr("oT");
  $("oP").textContent=S.colofon||tr("oP");$("oX").textContent=tr("close");playLbl();if(typeof labels2==="function")labels2()}
-function playLbl(){var p=!v.paused;$("play").innerHTML=p?IC.pause:IC.play;$("play").setAttribute("aria-label",p?tr("pause"):tr("play"));$("play").style.opacity=p?".0":"1"}
+function playLbl(){var p=!v.paused;$("play").innerHTML=p?IC.pause:IC.play;$("play").setAttribute("aria-label",p?tr("pause"):tr("play"));$("play").classList.toggle("playing",p)}
 function tick(){var d=v.duration||1,t=v.currentTime;$("seek").value=Math.round(t/d*1000);$("tm").textContent=fmt(t)+" / "+fmt(d);show(idx(t),true);moveBoat();var cc=S.chapters[idx(t)];$("map").setAttribute("aria-valuenow",Math.round(frac(t)*100));$("map").setAttribute("aria-valuetext",cc[lang]||cc.nl)}
 function fmt(s){s=Math.floor(s||0);return Math.floor(s/60)+":"+("0"+s%60).slice(-2)}
 function loop(){tick();if(!v.paused)requestAnimationFrame(loop)}
 v.addEventListener("play",function(){playLbl();loop();ambient(true)});v.addEventListener("pause",function(){playLbl();ambient(false)});v.addEventListener("seeked",tick);v.addEventListener("loadedmetadata",tick);
-$("play").onclick=function(){v.paused?v.play():v.pause()};$("play").onfocus=function(){$("play").style.opacity=1};
+$("play").onclick=function(){v.paused?v.play():v.pause()};
 $("prev").onclick=function(){go(idx(v.currentTime)-1)};$("next").onclick=function(){go(idx(v.currentTime)+1)};
 $("seek").oninput=function(){v.currentTime=this.value/1000*(v.duration||0)};
 $("lang").onclick=function(){lang=lang==="nl"?"en":"nl";labels();cur=-1;show(idx(v.currentTime),false);drawMap()};
@@ -76,7 +76,7 @@ $("info").onclick=function(){$("colo").showModal()};$("oX").onclick=function(){$
 $("iGo").onclick=function(){$("intro").close();v.currentTime=0;muted=false;v.muted=false;labels();v.play();ambient(true)};
 var sx=null;$("stage").addEventListener("pointerdown",function(e){if(!e.target.closest("button,input,#map"))sx=e.clientX});
 $("stage").addEventListener("pointerup",function(e){if(sx===null)return;var d=e.clientX-sx;sx=null;if(Math.abs(d)>70)go(idx(v.currentTime)+(d<0?1:-1))});
-function openImg(c,k){var m=c.im[k];$("gT").textContent=(c[lang]||c.nl)+" – "+tr("ph")+" "+(k+1);$("gB").innerHTML=(m.img?'<img alt="" src="'+esc(m.img)+'">':'')+(m.id?'<p><a href="https://hetutrechtsarchief.nl/beeld/'+encodeURIComponent(m.id)+'" target="_blank" rel="noopener">'+esc(tr("arch"))+'</a></p>':'');$("gX").textContent=tr("close");$("img").showModal()}
+function openImg(c,k){var m=c.im[k],nm=c[lang]||c.nl,alt=m.cap||(tr("ph")+" "+(k+1)+" – "+nm);$("gT").textContent=nm+" – "+tr("ph")+" "+(k+1);$("gB").innerHTML=(m.img?'<figure><img alt="'+esc(alt)+'" src="'+esc(m.img)+'">'+(m.cap?'<figcaption aria-hidden="true">'+esc(m.cap)+'</figcaption>':'')+'</figure>':'')+(m.id?'<p><a href="https://hetutrechtsarchief.nl/beeld/'+encodeURIComponent(m.id)+'" target="_blank" rel="noopener">'+esc(tr("arch"))+'</a></p>':'');$("gX").textContent=tr("close");$("img").showModal()}
 $("gX").onclick=function(){$("img").close()};
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
 function route(){labels();cur=-1;drawMap();tick()}
@@ -97,7 +97,9 @@ function labels2(){$("big").innerHTML='<span aria-hidden="true" style="font-weig
 $("big").onclick=function(){PR.big=!PR.big;applyPr()};$("hc").onclick=function(){PR.hc=!PR.hc;applyPr()};
 $("fs").onclick=function(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen().catch(function(){})};
 document.addEventListener("fullscreenchange",labels2);
-function setQR(c){var a=$("qr");if(!c.qr){a.hidden=true;return}a.href=c.qr;a.hidden=false;var b=$("qrbox");b.innerHTML="";if(window.QRCode){try{new QRCode(b,{text:c.qr,width:84,height:84,correctLevel:QRCode.CorrectLevel.M})}catch(e){}}$("qrt").textContent=tr("scan");$("qrm").textContent=tr("more");a.setAttribute("aria-label",tr("qrl"))}
+function setQR(c){var a=$("qr");if(!c.qr){a.hidden=true;return}a.href=c.qr;a.hidden=false;var b=$("qrbox");b.innerHTML="";if(window.QRCode){try{new QRCode(b,{text:c.qr,width:84,height:84,correctLevel:QRCode.CorrectLevel.M})}catch(e){}}$("qrt").textContent=tr("scan");$("qrm").textContent=tr("more");b.setAttribute("aria-hidden","true");
+ // WCAG 2.5.3: de naam begint met de zichtbare tekst; de bestemming staat er onzichtbaar achter
+ a.removeAttribute("aria-label");var sr=$("qrs");if(!sr){sr=document.createElement("span");sr.id="qrs";sr.className="sr";a.appendChild(sr)}sr.textContent=" – "+tr("qrl")+": "+(c[lang]||c.nl)}
 var mp=$("map");mp.setAttribute("tabindex","0");mp.setAttribute("role","slider");mp.setAttribute("aria-valuemin","0");mp.setAttribute("aria-valuemax","100");
 mp.addEventListener("keydown",function(e){var d=0;if(e.key==="ArrowRight"||e.key==="ArrowUp")d=5;else if(e.key==="ArrowLeft"||e.key==="ArrowDown")d=-5;else return;e.preventDefault();v.currentTime=Math.max(0,Math.min(v.duration||0,v.currentTime+d));tick()});
 var idleT;
@@ -108,6 +110,6 @@ $("iGo").addEventListener("click",function(){if(KIOSK&&!document.fullscreenEleme
 applyPr();route();$("intro").showModal();resetIdle();
 
 // Op brede schermen staan de QR-code en de archiefbeelden in één kolom naast de kaart, anders onder het verhaal.
-var wideMQ=window.matchMedia?matchMedia("(min-width:1200px) and (min-aspect-ratio:1/1)"):null,aside=document.createElement("div");aside.className="aside";
+var wideMQ=window.matchMedia?matchMedia("(min-width:1200px) and (min-height:900px) and (min-aspect-ratio:1/1)"):null,aside=document.createElement("div");aside.className="aside";
 function placeSide(){var wide=wideMQ&&wideMQ.matches,s=document.querySelector(".side");if(wide){if(!aside.parentNode)document.querySelector(".main").appendChild(aside);aside.appendChild($("qr"));aside.appendChild($("cards"))}else{s.appendChild($("cards"));s.appendChild($("qr"));if(aside.parentNode)aside.remove()}document.documentElement.classList.toggle("wide",!!wide)}
 placeSide();if(wideMQ){if(wideMQ.addEventListener)wideMQ.addEventListener("change",placeSide);else wideMQ.addListener(placeSide)}
