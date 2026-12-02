@@ -235,10 +235,44 @@ video {
 }
 
 #gB img {
-    max-width: 100%;
-    max-height: 60vh;
     display: block;
+    width: auto;
+    height: min(72vh, 760px);
+    max-width: calc(100vw - 4rem);
+    object-fit: contain;
+    border-radius: 8px;
+    margin: 0 auto 12px
+}
+
+/* Het venster past zich aan de foto aan, zodat er weinig wit overblijft */
+dialog#img {
+    width: fit-content;
+    max-width: calc(100vw - 2rem);
+    padding: 16px
+}
+
+/* Titel en link maken het venster niet breder dan de foto */
+#img h2,
+#gB p {
+    width: 0;
+    min-width: 100%
+}
+
+#img h2 {
+    font-size: 22px;
     margin-bottom: 12px
+}
+
+@media (max-width:820px), (max-aspect-ratio:1/1) {
+    #gB img {
+        width: 100%;
+        height: auto;
+        max-height: 70vh
+    }
+
+    dialog#img {
+        width: calc(100% - 2rem)
+    }
 }
 
 #cms .ir {
