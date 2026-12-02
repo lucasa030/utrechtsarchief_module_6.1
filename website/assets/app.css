@@ -800,7 +800,52 @@ dialog {
     display: flex;
     gap: 10px;
     align-items: flex-start;
+    justify-content: flex-end;
     flex-wrap: wrap
+}
+
+/* Brede schermen (html.wide, zie placeSide in app.js): QR-code en archiefbeelden in één kolom naast de kaart */
+.aside {
+    flex: none;
+    width: 130px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+    overflow-y: auto
+}
+
+.aside .qr {
+    width: 100%
+}
+
+.aside .cards {
+    flex-direction: column;
+    gap: 10px
+}
+
+.aside .card {
+    width: 100%
+}
+
+.aside .card img {
+    height: 72px
+}
+
+/* Het verhaal staat in het midden onder film en kaart */
+html.wide .panel {
+    grid-template-columns: 1fr;
+    padding-left: max(20px, calc((100% - 1700px) / 2));
+    padding-right: max(20px, calc((100% - 1700px) / 2))
+}
+
+html.wide .side {
+    display: none
+}
+
+html.wide .txt {
+    width: min(100%, 960px);
+    justify-self: center
 }
 
 .qr {
