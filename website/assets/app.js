@@ -8,7 +8,8 @@ var TXT={nl:{title:"Ontmoet de Oudegracht",play:"Afspelen",arch:"Open het archie
  iT:"Sail along the Oudegracht",iP:"Between the Gaardbrug and the Bezembrug lies a special stretch of Utrecht’s Oudegracht, with historic bridges, old merchant houses and wharf cellars. Watch 1929 film footage shot from a moving boat. Tap the arrows, pick a stop below or drag the bar. The map shows where the boat is.",go:"Start",
  oT:"About this application",oP:"This application belongs to the exhibition ‘Meet the Oudegracht’ of Het Utrechts Archief (March 2027). The film footage comes from the collection of Het Utrechts Archief.",close:"Close",map:"Where are you sailing? Drag the boat.",seek:"Position in the film"}};
 var P=[[175,458],[197,403],[223,338],[231,268],[247,198],[269,128],[265,63]];
-var OG=window.OG||{settings:{},stories:[]};
+// De gegevens uit het CMS staan als JSON in index.php (id="og-data")
+var OG=(function(){try{return JSON.parse(document.getElementById("og-data").textContent)}catch(e){return null}})()||{settings:{},stories:[]};OG.settings=OG.settings||{};OG.stories=OG.stories||[];
 var S={colofon:OG.settings.colofon||"",streets:[],chapters:(OG.stories||[]).map(function(s){return{t:+s.t||0,nr:s.nr||"",b:!!s.b,nl:s.nl,en:s.en||s.nl,nlx:s.nlx||"",enx:s.enx||s.nlx||"",alt:s.alt||"",enAlt:s.enAlt||s.alt||"",qr:s.qr||"",im:s.im||[]}}).sort(function(a,b){return a.t-b.t})};
 if(!S.chapters.length)S.chapters.push({t:0,nr:"",b:false,nl:"Nog geen plekken",en:"No stops yet",nlx:"Voeg plekken toe in het CMS.",enx:"Add stops in the CMS.",alt:"",enAlt:"",qr:"",im:[]});
 var lang=(navigator.language||"nl").slice(0,2)==="en"?"en":"nl",cur=-1,muted=false,ac;
