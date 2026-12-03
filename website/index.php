@@ -2,7 +2,7 @@
 require __DIR__ . '/lib.php';
 try { $data = public_data(); } catch (Throwable $e) { error_log($e->getMessage()); $data = ['settings' => [], 'stories' => []]; }
 $title = $data['settings']['site_title'] ?? 'Het Utrechts Archief';
-header('X-Content-Type-Options: nosniff');
+security_headers(false, 'https://cdnjs.cloudflare.com');
 ?><!DOCTYPE html>
 <html lang="nl">
 <head>
@@ -28,8 +28,8 @@ header('X-Content-Type-Options: nosniff');
 <dialog id="img" aria-labelledby="gT"><h2 id="gT"></h2><div id="gB"></div><button class="rd" id="gX"></button></dialog>
 <dialog id="colo" aria-labelledby="oT"><h2 id="oT"></h2><p id="oP"></p><button class="rd" id="oX"></button></dialog>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script>window.OG = <?= json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script nonce="<?= csp_nonce() ?>">window.OG = <?= json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
 <script src="assets/app.js?v=<?= @filemtime(__DIR__ . '/assets/app.js') ?>"></script>
 </body>
 </html>

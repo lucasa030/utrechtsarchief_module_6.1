@@ -80,7 +80,7 @@ if ($err) { echo '<p class="err" role="alert">' . h($err) . '</p>'; }
     <label class="sr" for="pw<?= $rid ?>">Nieuw wachtwoord voor <?= h($r['name']) ?></label>
     <input id="pw<?= $rid ?>" name="password" type="password" minlength="10" autocomplete="new-password" required style="width:180px">
     <button>Opslaan</button></form></td>
-  <td><?php if (!$self): ?><form method="post" onsubmit="return confirm('<?= h(addslashes($r['name'])) ?> verwijderen?')"><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $rid ?>">
+  <td><?php if (!$self): ?><form method="post" data-confirm="<?= h($r['name']) ?> verwijderen?"><?= csrf_field() ?><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= $rid ?>">
     <button class="danger">Verwijder<span class="sr"> <?= h($r['name']) ?></span></button></form><?php endif; ?></td>
 </tr>
 <?php endforeach; ?>

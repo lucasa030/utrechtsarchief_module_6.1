@@ -9,3 +9,7 @@ define('DB_PASS', getenv('DB_PASS') !== false ? getenv('DB_PASS') : 'root');
 define('UPLOAD_DIR', __DIR__ . '/uploads');
 define('UPLOAD_URL', 'uploads');
 define('MAX_UPLOAD', 5 * 1024 * 1024);
+
+// Foutmeldingen tonen? Handig tijdens het bouwen, maar op de echte server UIT (APP_DEBUG=0),
+// anders kunnen bezoekers paden, bestandsnamen en databasefouten zien.
+define('APP_DEBUG', getenv('APP_DEBUG') !== '0');

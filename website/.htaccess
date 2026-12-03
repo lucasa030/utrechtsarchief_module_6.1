@@ -1,0 +1,16 @@
+# Beveiliging van de website
+Options -Indexes
+
+# Hulpbestanden met instellingen en functies zijn niet bedoeld om direct te openen
+<FilesMatch "^(config|lib|_boot)\.php$">
+    Require all denied
+</FilesMatch>
+
+# Verborgen bestanden nooit tonen
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+</IfModule>

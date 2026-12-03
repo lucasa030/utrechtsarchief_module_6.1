@@ -1,11 +1,44 @@
 <?php
 declare(strict_types=1);
 require __DIR__ . '/../lib.php';
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
+// ---- Beveiliging van de CMS-sessie ----
+const SESSION_IDLE = 30 * 60;   // na 30 minuten niets doen word je uitgelogd
+const SESSION_MAX = 8 * 3600;   // na 8 uur altijd opnieuw inloggen
+ini_set('session.use_strict_mode', '1');   // geen sessie-ID's accepteren die de server niet zelf heeft gemaakt
+ini_set('session.use_only_cookies', '1');  // sessie-ID nooit in de URL
+session_name('oudegracht_cms');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => dirname($_SERVER['SCRIPT_NAME']) . '/',
+    'httponly' => true,             // JavaScript kan het cookie niet lezen
+    'samesite' => 'Strict',         // cookie gaat niet mee met verzoeken van andere sites
+    'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
+]);
 session_start();
-header('X-Frame-Options: DENY');
-header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: same-origin');
+security_headers(true);
+
+if (!empty($_SESSION['user'])) {
+    $now = time();
+    $idle = $now - ($_SESSION['last_active'] ?? $now);
+    $age = $now - ($_SESSION['logged_in_at'] ??= $now);
+    if ($idle > SESSION_IDLE || $age > SESSION_MAX) {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        header('Location: login.php?timeout=1'); exit;
+    }
+    $_SESSION['last_active'] = $now;
+
+    // Bestaat het account nog, en klopt de rol nog? (bijv. na verwijderen of rol wijzigen door een beheerder)
+    $st = db()->prepare('SELECT id, name, role FROM users WHERE id = ?');
+    $st->execute([(int)$_SESSION['user']['id']]);
+    if ($fresh = $st->fetch()) {
+        $_SESSION['user'] = ['id' => (int)$fresh['id'], 'name' => $fresh['name'], 'role' => $fresh['role']];
+    } else {
+        $_SESSION = [];
+        session_regenerate_id(true);
+        header('Location: login.php'); exit;
+    }
+}
 
 function csrf(): string {
     if (empty($_SESSION['csrf'])) { $_SESSION['csrf'] = bin2hex(random_bytes(32)); }
@@ -13,7 +46,8 @@ function csrf(): string {
 }
 function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . h(csrf()) . '">'; }
 function csrf_check(): void {
-    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !hash_equals($_SESSION['csrf'] ?? '', (string)($_POST['csrf'] ?? ''))) {
+    $expected = (string)($_SESSION['csrf'] ?? '');
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $expected === '' || !hash_equals($expected, (string)($_POST['csrf'] ?? ''))) {
         http_response_code(400);
         exit('Ongeldig formulier. Ga terug, herlaad de pagina en probeer opnieuw.');
     }
@@ -111,4 +145,4 @@ function page_head(string $title): void {
     echo '</header><main id="main"><h1>' . h($title) . '</h1>';
     if ($m = flash()) { echo '<p class="ok" role="status">' . h($m) . '</p>'; }
 }
-function page_foot(): void { echo '</main></body></html>'; }
+function page_foot(): void { echo '</main><script src="admin.js?v=' . @filemtime(__DIR__ . '/admin.js') . '"></script></body></html>'; }

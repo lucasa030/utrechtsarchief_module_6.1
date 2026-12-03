@@ -1,0 +1,23 @@
+# Beveiliging: van dit project is alleen de map website/ bereikbaar via de browser.
+# .git, database/ (sql), archive/ (zip), docs/ en README blijven zo privé.
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Verborgen bestanden en mappen (.git, .env, .htaccess ...) nooit tonen
+    RewriteRule (^|/)\. - [F,L]
+
+    # De projectmap zelf doorsturen naar de website
+    RewriteRule ^$ website/ [R=302,L]
+
+    # Alles buiten website/ weigeren
+    RewriteRule ^(?!website(/|$)) - [F,L]
+</IfModule>
+
+<IfModule !mod_rewrite.c>
+    # Zonder mod_rewrite: in elk geval de gevoeligste bestanden blokkeren
+    <FilesMatch "(^\.|\.(sql|zip|md|txt|git)$)">
+        Require all denied
+    </FilesMatch>
+</IfModule>

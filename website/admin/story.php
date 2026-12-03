@@ -239,7 +239,7 @@ if ($err) { echo '<p class="err" role="alert">' . h($err) . '</p>'; }
 <?php if ($id): ?>
 <details class="card danger-zone">
   <summary>Plek verwijderen</summary>
-  <form method="post" onsubmit="return confirm('Weet je zeker dat je “<?= h(addslashes($s['title'])) ?>” wilt verwijderen? Dit kan niet ongedaan worden gemaakt.')">
+  <form method="post" data-confirm="Weet je zeker dat je “<?= h($s['title']) ?>” wilt verwijderen? Dit kan niet ongedaan worden gemaakt.">
     <?= csrf_field() ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="action" value="delete">
     <p>De plek en de foto’s verdwijnen definitief van de website. Wil je de plek alleen tijdelijk weghalen? Zet dan het vinkje bij <em>Laat deze plek zien</em> uit.</p>
     <button class="danger">Ja, verwijder “<?= v($s, 'title') ?>”</button>
@@ -247,7 +247,7 @@ if ($err) { echo '<p class="err" role="alert">' . h($err) . '</p>'; }
 </details>
 <?php endif; ?>
 
-<script>
+<script nonce="<?= csp_nonce() ?>">
 (function () {
   var f = document.getElementById('film'), start = document.getElementById('start');
   function sec(v) { var p = String(v).split(':'); return p.length > 1 ? (+p[0] || 0) * 60 + (+p[1] || 0) : (+v || 0); }

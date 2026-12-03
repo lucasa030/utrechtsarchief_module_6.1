@@ -2,6 +2,52 @@
 declare(strict_types=1);
 require __DIR__ . '/config.php';
 
+if (!APP_DEBUG) {
+    ini_set('display_errors', '0');
+    ini_set('log_errors', '1');
+}
+
+/** Eenmalige, willekeurige code waarmee alleen onze eigen inline scripts mogen draaien (CSP). */
+function csp_nonce(): string {
+    static $n = null;
+    return $n ??= base64_encode(random_bytes(16));
+}
+
+/**
+ * Beveiligingsheaders die de browser vertellen wat wel en niet mag op deze pagina.
+ * $extraScript: extra bron voor scripts (bijv. de QR-bibliotheek).
+ */
+function security_headers(bool $admin = false, string $extraScript = ''): void {
+    header_remove('X-Powered-By');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    $csp = [
+        "default-src 'self'",
+        "script-src 'self' 'nonce-" . csp_nonce() . "'" . ($extraScript ? ' ' . $extraScript : ''),
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data:",
+        "media-src 'self'",
+        "connect-src 'self'",
+        "font-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        'frame-ancestors ' . ($admin ? "'none'" : "'self'"),
+    ];
+    header('Content-Security-Policy: ' . implode('; ', $csp));
+    if ($admin) {
+        header('X-Frame-Options: DENY');
+        header('Cache-Control: no-store, max-age=0');
+    } else {
+        header('X-Frame-Options: SAMEORIGIN');
+    }
+    if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000; includeSubDomains');
+    }
+}
+
 function db(): PDO {
     static $pdo = null;
     if ($pdo === null) {
